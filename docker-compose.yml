@@ -1,0 +1,27 @@
+# PostgreSQL 16 untuk pengembangan (alternatif bila tidak memakai pgAdmin/PostgreSQL lokal).
+# Jalankan: docker compose up -d
+# Skema + seed otomatis dimuat saat pertama kali container dibuat.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: klinikku-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-klinik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-klinik}
+      POSTGRES_DB: ${POSTGRES_DB:-klinikku}
+      TZ: Asia/Makassar
+    ports:
+      - "5432:5432"
+    volumes:
+      - klinikku-data:/var/lib/postgresql/data
+      - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./database/03_data_demo.sql:/docker-entrypoint-initdb.d/03_data_demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-klinik} -d ${POSTGRES_DB:-klinikku}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  klinikku-data:
