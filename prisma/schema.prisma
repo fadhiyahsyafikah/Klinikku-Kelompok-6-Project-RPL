@@ -1,0 +1,254 @@
+// Skema Prisma KlinikKu. Mencerminkan database/01_schema.sql (SQL adalah sumber utama).
+// Jika skema SQL diubah: jalankan `npx prisma db pull` lalu `npx prisma generate`.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QueueStatus {
+  MENUNGGU
+  DIPANGGIL
+  SEDANG_DIPERIKSA
+  SELESAI
+  DILEWATI
+  DIBATALKAN
+
+  @@map("queue_status")
+}
+
+enum RecordStatus {
+  DRAFT
+  FINAL
+
+  @@map("record_status")
+}
+
+model Role {
+  id    Int    @id @default(autoincrement())
+  name  String @unique @db.VarChar(20)
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roleId           Int       @map("role_id")
+  username         String    @unique @db.VarChar(50)
+  passwordHash     String    @map("password_hash") @db.VarChar(100)
+  fullName         String?   @map("full_name") @db.VarChar(100)
+  isActive         Boolean   @default(true) @map("is_active")
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  doctor     Doctor?
+  visits     Visit[]
+  auditLogs  AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Specialty {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(60)
+  description String?
+  doctors     Doctor[]
+
+  @@map("specialties")
+}
+
+model Doctor {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  specialtyId  Int      @map("specialty_id")
+  fullName     String   @map("full_name") @db.VarChar(120)
+  phone        String?  @db.VarChar(20)
+  strNumberSim String   @unique @map("str_number_sim") @db.VarChar(30)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  specialty Specialty       @relation(fields: [specialtyId], references: [id], onDelete: Restrict)
+  schedules Schedule[]
+  records   MedicalRecord[]
+  addenda   RecordAddendum[]
+
+  @@index([specialtyId])
+  @@map("doctors")
+}
+
+model Schedule {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  doctorId  String   @map("doctor_id") @db.Uuid
+  dayOfWeek Int      @map("day_of_week") @db.SmallInt
+  startTime DateTime @map("start_time") @db.Time(6)
+  endTime   DateTime @map("end_time") @db.Time(6)
+  quota     Int
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  doctor  Doctor       @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  tickets QueueTicket[]
+
+  @@index([doctorId, dayOfWeek])
+  @@map("schedules")
+}
+
+model Patient {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicalRecordNo String   @unique @map("medical_record_no") @db.VarChar(15)
+  nikSim          String   @unique @map("nik_sim") @db.Char(16)
+  fullName        String   @map("full_name") @db.VarChar(120)
+  birthDate       DateTime @map("birth_date") @db.Date
+  gender          String   @db.Char(1)
+  address         String?
+  phone           String?  @db.VarChar(20)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  visits Visit[]
+
+  @@index([fullName])
+  @@map("patients")
+}
+
+model QueueTicket {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduleId   String      @map("schedule_id") @db.Uuid
+  queueDate    DateTime    @map("queue_date") @db.Date
+  queueNumber  Int         @map("queue_number")
+  status       QueueStatus @default(MENUNGGU)
+  calledAt     DateTime?   @map("called_at") @db.Timestamptz(6)
+  skippedCount Int         @default(0) @map("skipped_count")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  visit    Visit?
+
+  @@unique([scheduleId, queueDate, queueNumber], map: "uq_queue_number")
+  @@index([scheduleId, queueDate, status], map: "idx_queue_board")
+  @@index([queueDate], map: "idx_queue_date")
+  @@map("queue_tickets")
+}
+
+model Visit {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String   @map("patient_id") @db.Uuid
+  queueTicketId  String   @unique @map("queue_ticket_id") @db.Uuid
+  registeredBy   String   @map("registered_by") @db.Uuid
+  chiefComplaint String?  @map("chief_complaint")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient      Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  ticket       QueueTicket    @relation(fields: [queueTicketId], references: [id], onDelete: Restrict)
+  registrar    User           @relation(fields: [registeredBy], references: [id], onDelete: Restrict)
+  record       MedicalRecord?
+
+  @@index([patientId, createdAt(sort: Desc)], map: "idx_visits_patient")
+  @@map("visits")
+}
+
+model Diagnosis {
+  id        Int    @id @default(autoincrement())
+  code      String @unique @db.VarChar(10)
+  name      String @db.VarChar(120)
+
+  medicines DiagnosisMedicine[]
+  records   MedicalRecord[]
+
+  @@index([name], map: "idx_diagnoses_name")
+  @@map("diagnoses")
+}
+
+model Medicine {
+  id        Int    @id @default(autoincrement())
+  name      String @unique @db.VarChar(120)
+  form      String @db.VarChar(30)
+  category  String @db.VarChar(50)
+  usualDose String @map("usual_dose")
+
+  diagnoses DiagnosisMedicine[]
+
+  @@index([name], map: "idx_medicines_name")
+  @@map("medicines")
+}
+
+model DiagnosisMedicine {
+  diagnosisId Int @map("diagnosis_id")
+  medicineId  Int @map("medicine_id")
+
+  diagnosis Diagnosis @relation(fields: [diagnosisId], references: [id], onDelete: Cascade)
+  medicine  Medicine  @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@id([diagnosisId, medicineId])
+  @@index([medicineId], map: "idx_dm_medicine")
+  @@map("diagnosis_medicines")
+}
+
+model MedicalRecord {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visitId          String       @unique @map("visit_id") @db.Uuid
+  createdBy        String       @map("created_by") @db.Uuid
+  complaint        String?
+  vitalSigns       Json?        @map("vital_signs") @db.JsonB
+  diagnosisId      Int?         @map("diagnosis_id")
+  diagnosisSim     String?      @map("diagnosis_sim")
+  treatment        String?
+  prescriptionNote String?      @map("prescription_note")
+  status           RecordStatus @default(DRAFT)
+  finalizedAt      DateTime?    @map("finalized_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  visit     Visit            @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  doctor    Doctor           @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  diagnosis Diagnosis?       @relation(fields: [diagnosisId], references: [id], onDelete: Restrict)
+  addenda   RecordAddendum[]
+
+  @@index([createdBy], map: "idx_records_creator")
+  @@map("medical_records")
+}
+
+model RecordAddendum {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicalRecordId String   @map("medical_record_id") @db.Uuid
+  createdBy       String   @map("created_by") @db.Uuid
+  note            String
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  record MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Restrict)
+  doctor Doctor        @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([medicalRecordId], map: "idx_addenda_record")
+  @@map("record_addenda")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    String?  @map("user_id") @db.Uuid
+  action    String   @db.VarChar(40)
+  entity    String?  @db.VarChar(40)
+  entityId  String?  @map("entity_id") @db.VarChar(64)
+  detail    String?  @db.VarChar(255)
+  ipAddress String?  @map("ip_address") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)], map: "idx_audit_created")
+  @@index([userId], map: "idx_audit_user")
+  @@index([action], map: "idx_audit_action")
+  @@map("audit_logs")
+}
