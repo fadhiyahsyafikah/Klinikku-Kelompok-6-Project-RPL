@@ -96,19 +96,10 @@ Sistem informasi klinik untuk **pendaftaran pasien, antrean real-time, dan rekam
 
 ### 🧩 Detail kecil yang bikin nyaman dipakai
 
-- 🔡 Ukuran teks bisa diatur pengguna lewat tombol **A- A A+**
 - 📱 Responsif: input 16 px di ponsel, sidebar menu yang bisa dilipat
 - ♿ Aksesibel: `aria-label`, `aria-current`, fokus jelas, dan menghormati `prefers-reduced-motion`
 - 🔔 Notifikasi toast, skeleton loading, dan state kosong/error yang ramah
 - 🕒 Zona waktu **Asia/Makassar (WITA)** di seluruh perhitungan tanggal & jam praktik
-
----
-
-## 👀 Preview
-
-<!-- Add application screenshots here -->
-
-> 📸 Tambahkan tangkapan layar ke folder `docs/screenshots/` lalu aktifkan tabel di bawah.
 
 <!--
 | Login | Dashboard Admin |
@@ -576,26 +567,12 @@ Kontribusi, laporan bug, dan permintaan fitur sangat diterima.
 
 Sebelum membuka PR, pastikan `npx vitest run tests/unit` lulus dan tidak ada rahasia (`.env`) yang ikut ter-commit.
 
----
-
-## 📄 License
-
-Tentukan lisensi proyek di sini, misalnya **MIT**, lalu tambahkan berkas `LICENSE` di root repository.
-
----
-
 ## 👨‍💻 Author
 
-**1. Nurhayu Fiantika Gafar (H071251007)
-  2. Diva Puspita (H071251011)
-  3. Fadhiyah Syafikah Firman (H071251019)
-  4. Firah Nuraisyah (H071251053)**
-
-[![GitHub](https://img.shields.io/badge/GitHub-username-181717?style=flat-square&logo=github)](https://github.com/username)
-
-<div align="center">
-
-⭐ Jika proyek ini bermanfaat, beri bintang di repository ini!
+**1. Nurhayu Fiantika Gafar (H071251007)**
+**2. Diva Puspita (H071251011)**
+**3. Fadhiyah Syafikah Firman (H071251019)**
+**4. Firah Nuraisyah (H071251053)**
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,100:0f766e&height=100&section=footer" width="100%" alt="footer" />
 
